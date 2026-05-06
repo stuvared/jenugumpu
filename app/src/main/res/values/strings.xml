@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">JenuGumpu</string>
+    <string name="total_stock">Total Collective Stock</string>
+    <string name="floral_source">Floral Source</string>
+    <string name="harvest_log">Harvest Log</string>
+    <string name="grade_check">Grading Guide</string>
+</resources>

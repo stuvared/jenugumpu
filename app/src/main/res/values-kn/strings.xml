@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ಜೇನು-ಗುಂಪು</string>
+    <string name="total_stock">ಒಟ್ಟು ಸಾಮೂಹಿಕ ದಾಸ್ತಾನು</string>
+    <string name="floral_source">ಹೂವಿನ ಮೂಲ</string>
+    <string name="harvest_log">ಕೊಯ್ಲು ದಾಖಲೆ</string>
+    <string name="grade_check">ದರ್ಜೆ ಪರೀಕ್ಷೆ</string>
+</resources>

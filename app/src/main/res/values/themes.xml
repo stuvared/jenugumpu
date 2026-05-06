@@ -1,0 +1,4 @@
+<resources>
+
+    <style name="Theme.JenuGumpu" parent="Theme.MaterialComponents.Light" />
+</resources>
