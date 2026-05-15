@@ -14,7 +14,8 @@ data class HoneyHarvest(
     @PrimaryKey(autoGenerate = true) val id: Int = 0,
     val floralSource: String,
     val quantityKg: Double,
-    val location: String, // Tracks where the honey was found
+    val pricePerKg: Double = 0.0,
+    val location: String,
     val date: Long = System.currentTimeMillis()
 )
 
@@ -23,16 +24,18 @@ interface HoneyDao {
     @Insert
     suspend fun insertHarvest(harvest: HoneyHarvest)
 
-    // FIX: Changed 'harvest_table' to 'honey_harvest'
+    // NEW: Command to delete a specific harvest
+    @Delete
+    suspend fun deleteHarvest(harvest: HoneyHarvest)
+
     @Query("SELECT * FROM honey_harvest ORDER BY date DESC")
     fun getAllHarvests(): Flow<List<HoneyHarvest>>
 
-    // FIX: Ensure this also says 'honey_harvest'
     @Query("SELECT SUM(quantityKg) FROM honey_harvest")
     fun getTotalStock(): Flow<Double?>
 }
 
-@Database(entities = [HoneyHarvest::class, User::class], version = 6, exportSchema = false)
+@Database(entities = [HoneyHarvest::class, User::class], version = 7, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun honeyDao(): HoneyDao
 }

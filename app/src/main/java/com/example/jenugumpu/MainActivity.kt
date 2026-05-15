@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
@@ -58,37 +59,25 @@ fun HomeScreen(dao: HoneyDao) {
     var showDialog by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
 
-    var priceA by remember { mutableStateOf(600.0) }
-    var priceB by remember { mutableStateOf(450.0) }
-    var priceC by remember { mutableStateOf(300.0) }
-
     var startDate by remember { mutableStateOf(0L) }
     var endDate by remember { mutableStateOf(Long.MAX_VALUE) }
 
     val dateFormatter = remember { SimpleDateFormat("dd MMM yyyy", Locale.getDefault()) }
     val harvestList by dao.getAllHarvests().collectAsState(initial = emptyList())
 
-    // Filter by Date AND Search Query
     val filteredList = harvestList.filter {
         it.date in startDate..endDate &&
                 (it.floralSource.contains(searchQuery, ignoreCase = true) ||
                         it.location.contains(searchQuery, ignoreCase = true))
     }
 
-    // Accurate Inclusive Day Count
     val daysCount = if (startDate != 0L && endDate != Long.MAX_VALUE) {
         val diff = endDate - startDate
         (TimeUnit.MILLISECONDS.toDays(diff) + 1).coerceAtLeast(1)
     } else null
 
-    val rangeValue = remember(filteredList, priceA, priceB, priceC) {
-        filteredList.sumOf { h ->
-            when {
-                h.floralSource.contains("Grade A", ignoreCase = true) -> h.quantityKg * priceA
-                h.floralSource.contains("Grade B", ignoreCase = true) -> h.quantityKg * priceB
-                else -> h.quantityKg * priceC
-            }
-        }.toInt()
+    val rangeValue = remember(filteredList) {
+        filteredList.sumOf { h -> h.quantityKg * h.pricePerKg }.toInt()
     }
 
     Scaffold(
@@ -115,7 +104,6 @@ fun HomeScreen(dao: HoneyDao) {
 
             Spacer(Modifier.height(12.dp))
 
-            // Search Bar
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
@@ -128,7 +116,6 @@ fun HomeScreen(dao: HoneyDao) {
 
             Spacer(Modifier.height(12.dp))
 
-            // Date Pickers
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Button(onClick = { showDatePicker(context, true) { startDate = it } }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF5F5F5))) {
                     Text(text = if (startDate == 0L) "From" else dateFormatter.format(Date(startDate)), color = Color.Black, fontSize = 11.sp)
@@ -141,59 +128,106 @@ fun HomeScreen(dao: HoneyDao) {
                 }
             }
 
-            // List of Harvests
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f).padding(top = 8.dp)) {
                 items(filteredList) { harvest ->
-                    ExpandableHarvestItem(harvest, priceA, priceB, priceC)
+                    ExpandableHarvestItem(
+                        harvest = harvest,
+                        // NEW: Pass the delete action to the card
+                        onDelete = {
+                            coroutineScope.launch {
+                                dao.deleteHarvest(harvest)
+                            }
+                        }
+                    )
                 }
             }
         }
     }
 
-    // --- ADD NEW HARVEST DIALOG UI ---
     if (showDialog) {
+        var selectedGrade by remember { mutableStateOf("Grade A") }
         var sourceInput by remember { mutableStateOf("") }
         var locationInput by remember { mutableStateOf("") }
         var quantityInput by remember { mutableStateOf("") }
+        var priceInput by remember { mutableStateOf("600") }
 
         AlertDialog(
             onDismissRequest = { showDialog = false },
             title = { Text("Add New Harvest", fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+
+                    Text("Select Honey Grade:", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        val grades = listOf("Grade A" to "600", "Grade B" to "450", "Grade C" to "300")
+                        grades.forEach { (grade, defaultPrice) ->
+                            val isSelected = selectedGrade == grade
+                            Button(
+                                onClick = {
+                                    selectedGrade = grade
+                                    priceInput = defaultPrice
+                                },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = if (isSelected) Color(0xFFFFB300) else Color(0xFFE0E0E0),
+                                    contentColor = if (isSelected) Color.Black else Color.DarkGray
+                                ),
+                                contentPadding = PaddingValues(horizontal = 4.dp),
+                                modifier = Modifier.weight(1f).padding(horizontal = 2.dp)
+                            ) {
+                                Text(grade, fontSize = 12.sp)
+                            }
+                        }
+                    }
+
                     OutlinedTextField(
                         value = sourceInput,
                         onValueChange = { sourceInput = it },
-                        label = { Text("Floral Source & Grade") },
-                        placeholder = { Text("e.g. Grade A Wildflower") },
-                        singleLine = true
+                        label = { Text("Floral Source (e.g. Wildflower)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedTextField(
                         value = locationInput,
                         onValueChange = { locationInput = it },
                         label = { Text("Location") },
-                        singleLine = true
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
                     )
-                    OutlinedTextField(
-                        value = quantityInput,
-                        onValueChange = { quantityInput = it },
-                        label = { Text("Quantity (Kg)") },
-                        singleLine = true
-                    )
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = quantityInput,
+                            onValueChange = { quantityInput = it },
+                            label = { Text("Qty (Kg)") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = priceInput,
+                            onValueChange = { priceInput = it },
+                            label = { Text("Price (₹/Kg)") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                 }
             },
             confirmButton = {
                 Button(
                     onClick = {
                         val qty = quantityInput.toDoubleOrNull()
-                        if (sourceInput.isNotBlank() && locationInput.isNotBlank() && qty != null) {
+                        val price = priceInput.toDoubleOrNull() ?: 0.0
+
+                        val combinedSource = if (sourceInput.isNotBlank()) "$selectedGrade - $sourceInput" else selectedGrade
+
+                        if (combinedSource.isNotBlank() && locationInput.isNotBlank() && qty != null) {
                             coroutineScope.launch {
-                                // EXACT FIX IS RIGHT HERE: dao.insertHarvest
                                 dao.insertHarvest(
                                     HoneyHarvest(
-                                        floralSource = sourceInput,
+                                        floralSource = combinedSource,
                                         location = locationInput,
                                         quantityKg = qty,
+                                        pricePerKg = price,
                                         date = System.currentTimeMillis()
                                     )
                                 )
@@ -229,13 +263,9 @@ fun showDatePicker(context: Context, isStart: Boolean, onDateSelected: (Long) ->
 }
 
 @Composable
-fun ExpandableHarvestItem(harvest: HoneyHarvest, pA: Double, pB: Double, pC: Double) {
+fun ExpandableHarvestItem(harvest: HoneyHarvest, onDelete: () -> Unit) { // NEW: Accepts the delete command
     var isExpanded by remember { mutableStateOf(false) }
-    val price = when {
-        harvest.floralSource.contains("Grade A", ignoreCase = true) -> pA
-        harvest.floralSource.contains("Grade B", ignoreCase = true) -> pB
-        else -> pC
-    }
+
     Card(
         modifier = Modifier.fillMaxWidth().clickable { isExpanded = !isExpanded },
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
@@ -243,7 +273,7 @@ fun ExpandableHarvestItem(harvest: HoneyHarvest, pA: Double, pB: Double, pC: Dou
         Column(modifier = Modifier.padding(12.dp)) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(harvest.floralSource, fontWeight = FontWeight.Bold)
-                Text("₹${(harvest.quantityKg * price).toInt()}", color = Color(0xFF2E7D32), fontWeight = FontWeight.Bold)
+                Text("₹${(harvest.quantityKg * harvest.pricePerKg).toInt()}", color = Color(0xFF2E7D32), fontWeight = FontWeight.Bold)
             }
             Text(harvest.location, style = MaterialTheme.typography.bodySmall, color = Color.Gray)
 
@@ -252,8 +282,22 @@ fun ExpandableHarvestItem(harvest: HoneyHarvest, pA: Double, pB: Double, pC: Dou
                     HorizontalDivider(thickness = 0.5.dp, color = Color.LightGray)
                     Text("Batch: #JG-${harvest.id}", color = Color(0xFF1976D2), style = MaterialTheme.typography.labelMedium)
                     Text("Quantity: ${harvest.quantityKg} Kg")
+                    Text("Price Rate: ₹${harvest.pricePerKg} per Kg")
                     Text("Date: ${SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date(harvest.date))}")
                     Text("Status: Authenticated Tribal Honey", fontWeight = FontWeight.Bold, color = Color(0xFF2E7D32))
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    // NEW: Red Delete Button
+                    Button(
+                        onClick = onDelete,
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD32F2F)), // Red color
+                        modifier = Modifier.align(Alignment.End)
+                    ) {
+                        Icon(Icons.Default.Delete, contentDescription = "Delete", modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Delete", fontSize = 12.sp)
+                    }
                 }
             }
         }
